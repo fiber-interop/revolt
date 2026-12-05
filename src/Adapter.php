@@ -241,9 +241,16 @@ final class Adapter implements \fiber\Adapter
         }, $timeout);
     }
 
-    /** stream_select() met a closed resource: sweep once so the loop can run again. */
+    /**
+     * stream_select() met a closed resource: sweep once so the loop can run again. Its TypeError or
+     * ValueError comes as is, or (revolt/event-loop 1.1+) as the previous of an Error.
+     */
     private function recoverFromDeadStream(\Throwable $e): bool
     {
+        $e = $e instanceof \TypeError || $e instanceof \ValueError ? $e : $e->getPrevious();
+        if (!$e instanceof \TypeError && !$e instanceof \ValueError) {
+            return false;
+        }
         if (!\str_contains($e->getMessage(), 'not a valid stream resource') && !\str_contains($e->getMessage(), 'No stream arrays')) {
             return false;
         }
@@ -399,7 +406,7 @@ final class Adapter implements \fiber\Adapter
         while (!$done) {
             try {
                 $interrupt = $run();
-            } catch (\TypeError | \ValueError $e) {
+            } catch (\Error $e) {
                 if (!$this->recoverFromDeadStream($e)) {
                     throw $e;
                 }
@@ -431,7 +438,7 @@ final class Adapter implements \fiber\Adapter
             $idle = $prop('microtaskQueue')->isEmpty() && $prop('callbackQueue')->isEmpty();
             try {
                 $tick->invoke($driver, $idle);
-            } catch (\TypeError | \ValueError $e) {
+            } catch (\Error $e) {
                 if (!$this->recoverFromDeadStream($e)) {
                     throw $e;
                 }

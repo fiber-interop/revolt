@@ -57,8 +57,9 @@ final class ActivatingDriver implements ScopeActivatingDriver
                 try {
                     $this->inner->run();
                     return;
-                } catch (\TypeError | \ValueError $e) {
-                    // stream_select() met a stream closed in the same tick: sweep, then run the loop again.
+                } catch (\Error $e) {
+                    // stream_select() met a stream closed in the same tick (its TypeError or ValueError, wrapped in
+                    // an Error by revolt/event-loop 1.1+): sweep, then run the loop again.
                     if (!self::recovered($e)) {
                         throw $e;
                     }
@@ -84,7 +85,7 @@ final class ActivatingDriver implements ScopeActivatingDriver
                     while (true) {
                         try {
                             return $this->inner->suspend();
-                        } catch (\TypeError | \ValueError $e) {
+                        } catch (\Error $e) {
                             if (!ActivatingDriver::recovered($e)) {
                                 throw $e;
                             }
